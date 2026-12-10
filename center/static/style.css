@@ -283,6 +283,16 @@ button.attention-name:hover { text-decoration: underline; }
 
 .link:hover { text-decoration: underline; }
 
+.link.is-disabled {
+  opacity: 0.4;
+  pointer-events: none;
+  cursor: default;
+}
+
+.period-util-controls select {
+  max-width: 240px;
+}
+
 .btn {
   border: 1px solid var(--line);
   background: var(--bg-soft);

@@ -15,6 +15,7 @@ from center.export_labels import (
     period_columns,
     write_labeled_csv,
 )
+from center.sample_export import download_filename, sample_field_columns, samples_to_csv
 from center.storage import DEFAULT_BUSY_THRESHOLDS, PERIOD_METRIC_KEYS, Storage
 
 
@@ -534,6 +535,38 @@ def handle_export_hosts_fields_csv() -> Tuple[int, str]:
 
 def handle_export_period_fields_csv() -> Tuple[int, str]:
     return 200, field_guide_csv(period_columns())
+
+
+def handle_export_host_samples_fields_csv() -> Tuple[int, str]:
+    return 200, field_guide_csv(sample_field_columns())
+
+
+def handle_export_host_samples_csv(
+    storage: Storage,
+    host_id: str,
+    query: str = "",
+) -> Tuple[int, Any]:
+    """一台主机、一个时间窗的逐采样点 CSV。不计算集群或单机时段汇总。"""
+    host = storage.get_host(host_id)
+    if not host:
+        return 404, {"ok": False, "error": "主机不存在"}
+    err, window, _busy, _ids = parse_period_request(
+        storage, query, default_minutes=120
+    )
+    if err:
+        return _bad_request(err)
+    samples, truncated = storage.fetch_host_samples(
+        host_id,
+        from_ts=int(window["from_ts"]),
+        to_ts=int(window["to_ts"]),
+    )
+    text = samples_to_csv(host_id, str(host.get("hostname") or ""), samples)
+    return 200, {
+        "csv": text,
+        "truncated": truncated,
+        "count": len(samples),
+        "filename": download_filename(host_id),
+    }
 
 
 def handle_export_rankings_fields_csv() -> Tuple[int, str]:

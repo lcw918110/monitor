@@ -53,6 +53,10 @@ DEFAULT_BUSY_THRESHOLDS = {
 # 单机查询安全上限：约 7 天 × 10s 采样
 PERIOD_MAX_ROWS = 60000
 
+# 单机采集明细导出上限。高于趋势接口的 2000，也高于时段聚合的 6 万，
+# 约能覆盖 40 天、15 秒一次的采样。只作用于一台主机的时间窗。
+SAMPLE_EXPORT_MAX_ROWS = 250000
+
 
 def _flag(value: Any) -> bool:
     if isinstance(value, bool):
@@ -1810,6 +1814,50 @@ class Storage:
                     pt["received_at"] = int(row["received_at"])
                 points.append(self._apply_rated_fallback(pt, rated_fallback))
         return points
+
+    def fetch_host_samples(
+        self,
+        host_id: str,
+        from_ts: int,
+        to_ts: int,
+        max_rows: int = SAMPLE_EXPORT_MAX_ROWS,
+    ) -> Tuple[List[Dict[str, Any]], bool]:
+        """按采集时间正序返回一台主机的原始历史上报。
+
+        不走趋势接口的 2000 条上限，也不做时段聚合。
+        返回 (样本, 是否因上限截断)。payload 保持入库时的 JSON 文本。
+        """
+        limit = max(1, int(max_rows))
+        with self._lock:
+            conn = self._connect()
+            try:
+                rows = conn.execute(
+                    """
+                    SELECT ts, payload, received_at, backfill
+                    FROM metrics_history
+                    WHERE host_id=? AND ts>=? AND ts<=?
+                    ORDER BY ts ASC, id ASC
+                    LIMIT ?
+                    """,
+                    (host_id, int(from_ts), int(to_ts), limit + 1),
+                ).fetchall()
+            finally:
+                conn.close()
+        truncated = len(rows) > limit
+        if truncated:
+            rows = rows[:limit]
+        samples: List[Dict[str, Any]] = []
+        for row in rows:
+            received = row["received_at"]
+            samples.append(
+                {
+                    "ts": int(row["ts"]),
+                    "payload": row["payload"] or "",
+                    "received_at": None if received is None else int(received),
+                    "backfill": row["backfill"],
+                }
+            )
+        return samples, truncated
 
     def _history_edges(
         self, host_id: str, before_ts: int

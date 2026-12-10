@@ -35,6 +35,8 @@
   let periodMode = "preset"; // preset | custom
   let periodFromTs = null;
   let periodToTs = null;
+  /** null 表示跟随当前选中的主机；字符串（含空串）表示明细导出下拉框的明确选择。 */
+  let sampleExportHostId = null;
   let periodDetailToken = 0;
   let periodDetailKey = "";
   let periodDetailPoints = null;
@@ -1139,8 +1141,15 @@
       periodQuery() +
       '">导出 CSV</a>' +
       '<a class="link tip-host" href="/api/v1/export/period-stats-fields.csv" data-tip-id="field-guide">字段说明</a>' +
+      "</div>" +
+      '<div class="period-control-group"><span class="period-control-label tip-host" data-tip-id="sample-export">采集明细</span>' +
+      '<label class="muted" for="sampleHost">主机</label>' +
+      '<select id="sampleHost"></select>' +
+      '<a class="link" id="sampleExport">导出明细</a>' +
+      '<a class="link tip-host" href="/api/v1/export/host-samples-fields.csv" data-tip-id="sample-fields">明细字段</a>' +
       "</div></div>";
     bindPeriodControls();
+    fillSampleHostSelect();
   }
 
   function bindPeriodControls() {
@@ -1182,6 +1191,13 @@
     }
     if (cpuInput) cpuInput.addEventListener("change", applyBusy);
     if (accelInput) accelInput.addEventListener("change", applyBusy);
+    const sampleHost = document.getElementById("sampleHost");
+    if (sampleHost) {
+      sampleHost.addEventListener("change", () => {
+        sampleExportHostId = sampleHost.value;
+        updatePeriodExportLink();
+      });
+    }
   }
 
   function applyCustomPeriod() {
@@ -1286,9 +1302,62 @@
     return html;
   }
 
+  function hostOptionLabel(h) {
+    const addr = String((h && h.address) || "").trim();
+    const name = String((h && h.hostname) || "").trim();
+    const hid = String((h && h.host_id) || "").trim();
+    const primary = addr || name || hid || "未命名";
+    if (name && name !== primary) return primary + " · " + name;
+    if (!addr && hid && hid !== primary) return primary + " · " + hid;
+    return primary;
+  }
+
+  function fillSampleHostSelect() {
+    const sel = document.getElementById("sampleHost");
+    if (!sel) return;
+    const hosts = allHosts.slice().sort((a, b) =>
+      hostOptionLabel(a).localeCompare(hostOptionLabel(b), "zh")
+    );
+    const wanted = sampleExportHostId !== null ? sampleExportHostId : selectedId || "";
+    let html = '<option value="">选择主机</option>';
+    let found = false;
+    hosts.forEach((h) => {
+      const id = String((h && h.host_id) || "");
+      if (!id) return;
+      if (id === wanted) found = true;
+      html +=
+        '<option value="' +
+        escapeHtml(id) +
+        '">' +
+        escapeHtml(hostOptionLabel(h)) +
+        "</option>";
+    });
+    sel.innerHTML = html;
+    sel.value = found ? wanted : "";
+    updatePeriodExportLink();
+  }
+
   function updatePeriodExportLink() {
     const link = document.getElementById("periodExport");
     if (link) link.setAttribute("href", "/api/v1/export/period-stats.csv?" + periodQuery());
+    const sample = document.getElementById("sampleExport");
+    if (!sample) return;
+    const sel = document.getElementById("sampleHost");
+    const hostId = sel ? sel.value || "" : sampleExportHostId || selectedId || "";
+    if (!hostId) {
+      sample.removeAttribute("href");
+      sample.classList.add("is-disabled");
+      sample.setAttribute("aria-disabled", "true");
+      sample.title = "请先选择一台主机";
+      return;
+    }
+    sample.classList.remove("is-disabled");
+    sample.removeAttribute("aria-disabled");
+    sample.title = "导出这台主机在当前时间窗内的每个采样点";
+    sample.setAttribute(
+      "href",
+      "/api/v1/hosts/" + encodeURIComponent(hostId) + "/samples.csv?" + periodQuery()
+    );
   }
 
   function formatOfflineRanges(intervals) {
@@ -2237,6 +2306,7 @@
 
 function renderHosts(hosts) {
     allHosts = hosts || [];
+    fillSampleHostSelect();
     renderAttention(allHosts);
     fillOwnerFilter();
     const view = filteredHosts();
@@ -3769,6 +3839,12 @@ function renderHosts(hosts) {
       periodFocus = "";
       const key = id + "?" + periodQuery();
       selectedId = id;
+      sampleExportHostId = id;
+      const sampleSel = document.getElementById("sampleHost");
+      if (sampleSel && Array.from(sampleSel.options).some((opt) => opt.value === id)) {
+        sampleSel.value = id;
+        updatePeriodExportLink();
+      }
       markPeriodRows(id);
       if (fromCluster || periodDetailKey !== key) loadPeriodHostDetail(id);
     });

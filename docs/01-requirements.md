@@ -418,7 +418,8 @@ Agent 只从 `/deploy.html` 或中心机 `deploy_fleet.sh` / `deploy_agent.sh` �
 | POST | `/api/v1/hosts/meta/import` | 按 IP 预览或写入资产。`apply=1` 才写入 |
 | POST | `/api/v1/hosts/{host_id}/readdress` | 同机更换展示 IP。默认预览 |
 | POST | `/api/v1/hosts/{host_id}/readdress/undo` | 撤销上一次改址。默认预览 |
-| GET | `/api/v1/hosts/{host_id}/history` | 趋势 |
+| GET | `/api/v1/hosts/{host_id}/history` | 趋势。精简序列，最多 2000 点 |
+| GET | `/api/v1/hosts/{host_id}/samples.csv` | 单机采集明细。一行一个采样点，不受趋势 2000 上限限制。不计算集群时段汇总 |
 | GET | `/api/v1/hosts/{host_id}/period-stats` | 单机时段统计 |
 | GET | `/api/v1/period-stats` | 集群时段统计 |
 | GET | `/api/v1/export/period-stats.csv` | 导出当前时间窗时段报表。表头为中文，数值不变 |

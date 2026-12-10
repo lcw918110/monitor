@@ -258,6 +258,27 @@ def make_handler(
                     )
                     self._send_json(code, payload)
                     return
+                if len(parts) == 2 and parts[1] == "samples.csv":
+                    code, payload = api_mod.handle_export_host_samples_csv(
+                        storage, host_id, query=parsed.query
+                    )
+                    if code != 200 or not isinstance(payload, dict):
+                        self._send_json(code, payload if isinstance(payload, dict) else {})
+                        return
+                    data = str(payload.get("csv") or "").encode("utf-8-sig")
+                    filename = str(payload.get("filename") or "host-samples.csv")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/csv; charset=utf-8")
+                    self.send_header(
+                        "Content-Disposition",
+                        'attachment; filename="%s"' % filename,
+                    )
+                    if payload.get("truncated"):
+                        self.send_header("X-Sample-Export-Truncated", "1")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
                 self._send_json(404, {"ok": False, "error": "未找到接口"})
                 return
 
@@ -298,6 +319,16 @@ def make_handler(
                     text,
                     "text/csv; charset=utf-8",
                     "period-stats-fields.csv",
+                    bom=True,
+                )
+                return
+
+            if path == "/api/v1/export/host-samples-fields.csv":
+                _code, text = api_mod.handle_export_host_samples_fields_csv()
+                self._send_download(
+                    text,
+                    "text/csv; charset=utf-8",
+                    "host-samples-fields.csv",
                     bom=True,
                 )
                 return
