@@ -293,7 +293,7 @@ def field_guide_text() -> str:
         "",
         "这些下载是 UTF-8 带 BOM，Excel 可以直接打开中文。格子里的数字和页面、接口一致；读不到就留空，不写成 0，也不补假数。",
         "",
-        "hosts.csv、period-stats.csv、诊断排行 CSV 的表头是中文，给人离线看。",
+        "hosts.csv、period-stats.csv、单机采集明细 CSV、诊断排行 CSV 的表头是中文，给人离线看。",
         "hosts.json 给程序用，键名保持英文（host_id、cpu_percent、disk_read_mbps 等），不随中文表头改名。",
         "",
         "磁盘占用率（disk_percent）只表示容量，取纳入挂载里最满的一块。",
@@ -315,9 +315,13 @@ def field_guide_text() -> str:
     lines.extend(_section_lines("一、主机快照 hosts.csv", HOST_COLUMNS))
     lines.extend(_section_lines("二、时段统计 period-stats.csv", period_columns()))
     lines.extend(_section_lines("三、使用诊断排行 rankings.csv", RANKING_COLUMNS))
+    from center.sample_export import guide_lines
+
+    lines.extend(guide_lines())
     lines.append("结构化的同一份说明也可以单独下载：")
     lines.append("- /api/v1/export/hosts-fields.csv")
     lines.append("- /api/v1/export/period-stats-fields.csv")
+    lines.append("- /api/v1/export/host-samples-fields.csv")
     lines.append("- /api/v1/export/rankings-fields.csv")
     lines.append("")
     return "\n".join(lines)
